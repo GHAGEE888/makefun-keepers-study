@@ -1,6 +1,6 @@
 [
-  { "name": "1-room.png", "query": "?shot=start" },
-  { "name": "2-drawer.png", "query": "?shot=drawer" },
-  { "name": "3-safe.png", "query": "?shot=safe" },
-  { "name": "4-keypad.png", "query": "?shot=keypad" }
+  { "name": "1-room.png", "query": "?shot=cover" },
+  { "name": "2-safe.png", "query": "?shot=safe" },
+  { "name": "3-keypad.png", "query": "?shot=keypad" },
+  { "name": "4-logbook.png", "query": "?shot=logbook" }
 ]

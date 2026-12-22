@@ -53,6 +53,9 @@ export const sfx = {
   dialSet: () => { tone(392, 0.14, 'triangle', 0.09); noise(0.05, 0.06, 1800, 0.02); },
   screw: () => { noise(0.22, 0.05, 1500); noise(0.22, 0.05, 1300, 0.26); tone(660, 0.12, 'triangle', 0.07, 0.55); },
   cat: () => tone(520, 0.35, 'sine', 0.06, 0, 380),
+  page: () => { noise(0.28, 0.05, 2600); noise(0.2, 0.035, 1800, 0.12); },
+  wind: () => { for (let i = 0; i < 6; i++) noise(0.04, 0.07, 2200, i * 0.11); tone(196, 0.7, 'triangle', 0.09, 0.7); tone(147, 0.9, 'sine', 0.08, 1.05); },
+  secret: () => [659, 784, 988, 1318].forEach((f, i) => tone(f, 0.42, 'sine', 0.09, i * 0.11)),
   door: () => { noise(0.9, 0.08, 240); tone(65, 0.9, 'sine', 0.12, 0.1); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, 'triangle', 0.1, i * 0.14)),
 };

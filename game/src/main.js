@@ -2,6 +2,8 @@
 // Three locks: the desk drawer (brass key), the wall safe (rotary dial),
 // and the door (keypad code + iron key). Clues hide in plain sight:
 // a stopped clock, three leaning books, and the painting's plaque.
+// A fourth, optional layer: the keeper's logbook points at the clock's
+// pendulum, and winding it opens a secret niche with his medal.
 
 import { roomSvg, ITEM_ART } from './scene.js';
 import { sfx, setSound, soundOn } from './audio.js';
@@ -16,6 +18,7 @@ const ITEMS = {
   note: { name: 'Keeper’s note', blurb: '“Safe: the hour it stopped, the minute it stopped, and the books that lean. Mind the cat.”' },
   fuse: { name: 'Glass fuse', blurb: 'Intact. Something in this room is dead without it.' },
   ironKey: { name: 'Iron key', blurb: 'Heavy and cold. This one means business — it fits the door.' },
+  medal: { name: 'Keeper’s medal', short: 'Medal', blurb: 'For thirty years of keeping the light. He hid it where time stopped.' },
 };
 
 let s;
@@ -24,6 +27,8 @@ function freshState() {
     tookBrassKey: false, drawerOpen: false, paintingMoved: false,
     safeOpen: false, ventOpen: false, keypadPowered: false,
     keypadDone: false, doorKeyTurned: false, escaped: false,
+    logRead: false, clockWound: false, nicheOpen: false, medalTaken: false,
+    catPets: 0, justAdded: null,
     inventory: [], selected: null, moves: 0, hintsUsed: 0, hintStep: 0,
     startedAt: Date.now(), finishedAt: null,
   };
@@ -51,6 +56,8 @@ setInterval(() => {
 
 function give(id) {
   if (!s.inventory.includes(id)) s.inventory.push(id);
+  s.justAdded = id;
+  setTimeout(() => { if (s.justAdded === id) s.justAdded = null; }, 750);
   renderInventory();
   toast(`Picked up: ${ITEMS[id].name}`);
   sfx.pick();
@@ -58,12 +65,13 @@ function give(id) {
 function renderInventory() {
   const slots = $('invSlots');
   slots.innerHTML = '';
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const id = s.inventory[i];
     const d = document.createElement('div');
-    d.className = 'slot' + (id ? ' filled' : '') + (id && s.selected === id ? ' selected' : '');
+    d.className = 'slot' + (id ? ' filled' : '') + (id && s.selected === id ? ' selected' : '') +
+      (id && s.justAdded === id ? ' pop' : '');
     if (id) {
-      d.innerHTML = `${ITEM_ART[id]}<small>${ITEMS[id].name}</small>`;
+      d.innerHTML = `${ITEM_ART[id]}<small>${ITEMS[id].short ?? ITEMS[id].name}</small>`;
       d.title = ITEMS[id].blurb;
       d.addEventListener('click', () => {
         s.selected = s.selected === id ? null : id;
@@ -84,9 +92,10 @@ function render() {
 }
 
 /* ---------- panels ---------- */
-function openPanel(title, html) {
+function openPanel(title, html, wide = false) {
   $('panelTitle').textContent = title;
   $('panelBody').innerHTML = html;
+  $('panel').classList.toggle('wide', wide);
   $('panel').hidden = false;
 }
 function closePanel() { $('panel').hidden = true; }
@@ -99,7 +108,32 @@ function openNote() {
     <p class="dim">The handwriting is steady. The keeper trusted this room more than his memory.</p>`);
 }
 
-function openKeypad() {
+function openLogbook() {
+  const first = !s.logRead;
+  s.logRead = true;
+  sfx.page();
+  openPanel('The keeper’s logbook', `
+    <div class="logPaper">
+      <p class="logDate">12 November — wind NW, sea moderate</p>
+      <p>Lamp trimmed. M. asleep on the charts again. The clock stopped at
+      7:24 and I have decided to let it. Some hours are worth keeping.</p>
+      <p class="logDate">19 November — first frost</p>
+      <p>Thirty years tonight since they pinned the medal on me. I have put it
+      <b>where the stopped hour keeps it</b> — behind the pendulum, in the
+      little niche. Wind the clock and it swings free. A man should have to
+      restart time to earn his honours back.</p>
+      <p class="logDate">30 November — gale, lamp lit early</p>
+      <p>Ashore tomorrow. Drawer, safe and door all locked the way I like
+      them: every clue in plain sight, for anyone patient enough to look.
+      Mind the cat. She knows things.</p>
+    </div>
+    <p class="dim">${s.medalTaken
+      ? 'The niche behind the pendulum stands empty now. The medal is yours to carry out.'
+      : 'Behind the pendulum… the clock on the wall, the one stopped at 7:24.'}</p>`, true);
+  if (first) toast('A secret, in plain sight');
+}
+
+function openKeypad(presetEntry = '') {
   if (!s.keypadPowered) {
     if (s.selected === 'fuse' || s.inventory.includes('fuse')) {
       s.keypadPowered = true; act(); sfx.unlock(); render();
@@ -116,10 +150,10 @@ function openKeypad() {
       <p class="dim">One lock remains — the iron keyhole below the handle.</p>`);
     return;
   }
-  let entry = '';
+  let entry = presetEntry;
   openPanel('Door keypad', `
     <p>Four digits. The keeper would pick a year he could never forget.</p>
-    <div class="keypadDisplay" id="kpDisp">····</div>
+    <div class="keypadDisplay" id="kpDisp">${(entry + '····').slice(0, 4)}</div>
     <div class="keypadGrid" id="kpGrid">
       ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}
       <button type="button" class="wide" data-k="C">CLEAR</button>
@@ -151,12 +185,12 @@ function openKeypad() {
   });
 }
 
-function openDial() {
+function openDial(preset = null) {
   if (s.safeOpen) {
     openPanel('Wall safe', `<p>Open and empty, apart from a smell of machine oil and old paper.</p>`);
     return;
   }
-  let angle = 0, seq = [];
+  let angle = preset?.angle ?? 0, seq = preset?.seq ? [...preset.seq] : [];
   openPanel('Wall safe — rotary dial', `
     <p>Turn the dial to a number, then press <b>SET</b>. Three numbers, in order.</p>
     <div class="dialWrap">
@@ -187,8 +221,10 @@ function openDial() {
   }
   face.innerHTML = ticks;
   const value = () => ((Math.round(angle / 9) % 40) + 40) % 40;
+  face.style.transformOrigin = '100px 100px';
+  face.style.transition = 'transform .24s cubic-bezier(.2,.9,.3,1.12)';
   const draw = () => {
-    face.setAttribute('transform', `rotate(${-angle} 100 100)`);
+    face.style.transform = `rotate(${-angle}deg)`;
     $('dialRead').textContent = value();
     $('dialSeq').innerHTML = [0, 1, 2].map(i =>
       `<span class="${seq[i] !== undefined ? 'filled' : ''}">${seq[i] ?? '·'}</span>`).join('');
@@ -218,13 +254,21 @@ function openDial() {
   });
   const svg = $('dialSvg');
   let dragging = null;
-  svg.addEventListener('pointerdown', (e) => { dragging = e.clientX; svg.setPointerCapture(e.pointerId); });
+  svg.addEventListener('pointerdown', (e) => {
+    dragging = e.clientX; svg.setPointerCapture(e.pointerId);
+    face.style.transition = 'none';
+  });
   svg.addEventListener('pointermove', (e) => {
     if (dragging === null) return;
     const dx = e.clientX - dragging;
     if (Math.abs(dx) >= 7) { turn(Math.sign(dx)); dragging = e.clientX; }
   });
-  svg.addEventListener('pointerup', () => { dragging = null; });
+  const endDrag = () => {
+    dragging = null;
+    face.style.transition = 'transform .24s cubic-bezier(.2,.9,.3,1.12)';
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
   svg.addEventListener('wheel', (e) => { e.preventDefault(); turn(e.deltaY > 0 ? 1 : -1); }, { passive: false });
   draw();
 }
@@ -240,9 +284,30 @@ const ACTIONS = {
     say('Charts, tide tables, three books leaning against the bookend like tired sailors. Everything else stands to attention.');
   },
   clock() {
+    act();
+    if (s.medalTaken) {
+      sfx.click();
+      say('The pendulum swings, the hands creep past 7:24. Time, restarted. The keeper would approve.');
+      return;
+    }
+    if (s.nicheOpen) {
+      s.medalTaken = true; render();
+      say('You lift the keeper’s medal from its niche — thirty years of light, on a red ribbon.');
+      toast('Secret found — the keeper’s medal');
+      sfx.secret();
+      give('medal');
+      return;
+    }
+    if (s.logRead) {
+      s.clockWound = true; s.nicheOpen = true; sfx.wind(); render();
+      say('You wind the clock. The pendulum swings — and a little door clicks open beside it. Something gold glints inside.');
+      toast('The pendulum swings… a niche opens');
+      return;
+    }
     sfx.click();
-    say('The clock stopped at 7:24 and nobody wound it again. The pendulum hangs perfectly still.');
+    say('The clock stopped at 7:24 and nobody wound it again. The pendulum hangs perfectly still. The keeper’s logbook might say why.');
   },
+  logbook() { act(); openLogbook(); },
   painting() {
     act();
     if (!s.paintingMoved) {
@@ -256,7 +321,7 @@ const ACTIONS = {
   safe() { sfx.click(); openDial(); },
   desk() {
     sfx.click();
-    say('Logbooks, a cold mug of tea, charts weighted with a brass compass. The top drawer has a padlock hasp.');
+    say('Logbooks, a cold mug of tea, charts weighted with a brass compass. The keeper’s logbook lies open — and the top drawer has a padlock hasp.');
   },
   drawer() {
     act();
@@ -296,7 +361,14 @@ const ACTIONS = {
   },
   cat() {
     sfx.cat();
-    say('The cat opens one eye, judges you, and goes back to sleep. She knows things. She is not telling.');
+    s.catPets++;
+    if (s.catPets === 3) {
+      say('She rolls over, just once. Her collar tag catches the lamplight: “M. — mind the clock.” Then she is asleep again.');
+    } else if (s.medalTaken) {
+      say('The cat opens one eye, sees the medal, and purrs like a small engine. Approval, of a sort.');
+    } else {
+      say('The cat opens one eye, judges you, and goes back to sleep. She knows things. She is not telling.');
+    }
   },
   keypad() { sfx.click(); openKeypad(); },
   door() {
@@ -314,7 +386,11 @@ const ACTIONS = {
         sfx.win();
         const sec = Math.floor((s.finishedAt - s.startedAt) / 1000);
         $('winStats').textContent =
-          `Escaped in ${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s · ${s.moves} actions · ${s.hintsUsed} hint${s.hintsUsed === 1 ? '' : 's'}`;
+          `Escaped in ${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s · ${s.moves} actions · ${s.hintsUsed} hint${s.hintsUsed === 1 ? '' : 's'}` +
+          (s.medalTaken ? ' · secret found' : '');
+        document.querySelector('.winNote').textContent = s.medalTaken
+          ? 'Salt air, gulls, and the keeper’s medal in your pocket. He hid it where time stopped — and you restarted time.'
+          : 'Salt air, gulls, and the lamp turning above you. Not a bad way to end the night.';
         $('winScreen').hidden = false;
       }, 900);
       say('The iron key turns like it was oiled yesterday. The chain falls. Night air rushes in.');
@@ -353,6 +429,7 @@ const HINTS = [
   'Screwdriver, vent, fuse, keypad. In that order.',
   'The door code is a year, written where it has always been: under the painting.',
   '1894 on the keypad, then the iron key from the safe. Home.',
+  'One secret remains: read the logbook on the desk, then wind the stopped clock.',
 ];
 $('hintBtn').addEventListener('click', () => {
   s.hintsUsed++;
@@ -394,21 +471,50 @@ document.addEventListener('keydown', (e) => {
 /* ---------- screenshot states (?shot=…) ---------- */
 function applyShot(name) {
   if (name === 'start') return;
-  s.tookBrassKey = true; s.drawerOpen = true;
+  s.tookBrassKey = true; s.drawerOpen = true; s.logRead = true;
   s.inventory = ['brassKey', 'screwdriver', 'note'];
   s.moves = 6;
+  s.startedAt = Date.now() - 134000;
+  if (name === 'cover') {
+    render(); renderInventory();
+    say('The drawer is open, the note read. The painting, though — paintings in this room slide.');
+    return;
+  }
   if (name === 'drawer') { render(); renderInventory(); openNote(); return; }
   s.paintingMoved = true; s.ventOpen = true;
   s.inventory.push('fuse'); s.moves = 14;
-  if (name === 'safe') { render(); renderInventory(); openDial(); return; }
+  s.startedAt = Date.now() - 286000;
+  if (name === 'safe') {
+    render(); renderInventory();
+    say('The hour it stopped, the minute it stopped, and the books that lean…');
+    openDial({ seq: [7, 24], angle: 27 });
+    return;
+  }
   s.safeOpen = true; s.keypadPowered = true;
   s.inventory.push('ironKey'); s.moves = 21;
-  if (name === 'keypad') { render(); renderInventory(); openKeypad(); return; }
+  s.startedAt = Date.now() - 431000;
+  if (name === 'keypad') {
+    render(); renderInventory();
+    say('The year the light first burned. It is written under the painting.');
+    openKeypad('189');
+    return;
+  }
+  s.clockWound = true; s.nicheOpen = true; s.medalTaken = true;
+  s.inventory.push('medal'); s.moves = 26;
+  s.startedAt = Date.now() - 512000;
+  if (name === 'logbook') {
+    render(); renderInventory();
+    say('Secret found: the keeper’s medal, hidden where time stopped.');
+    openLogbook();
+    return;
+  }
   if (name === 'win') {
     s.keypadDone = true; s.doorKeyTurned = true; s.escaped = true;
-    s.finishedAt = s.startedAt + 8 * 60 * 1000 + 42000; s.moves = 24;
+    s.finishedAt = s.startedAt + 8 * 60 * 1000 + 42000; s.moves = 29;
     render(); renderInventory();
-    $('winStats').textContent = 'Escaped in 8m 42s · 24 actions · 1 hint';
+    $('winStats').textContent = 'Escaped in 8m 42s · 29 actions · 1 hint · secret found';
+    document.querySelector('.winNote').textContent =
+      'Salt air, gulls, and the keeper’s medal in your pocket. He hid it where time stopped — and you restarted time.';
     $('winScreen').hidden = false;
     return;
   }
