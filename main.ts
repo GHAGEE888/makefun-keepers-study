@@ -18,7 +18,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
-import { SCREENSHOTS } from './screenshots.ts';
+// The Keeper's Study: the four screenshots live in screenshots/ as real PNG renders,
+// committed beside the game, and this entrypoint copies them through unchanged.
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -27,12 +28,8 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-// The repository keeps the screenshots as base64 in screenshots.ts (plain text); materialize any
-// that are not already on disk so /output/screenshots holds the real PNG renders either way.
-for (const shot of SCREENSHOTS) {
-  const target = join(out, 'screenshots', shot.name);
-  if (!existsSync(target)) writeFileSync(target, Buffer.from(shot.base64, 'base64'));
-}
+// No decoding step: /output/screenshots holds the committed PNG renders byte for byte,
+// so the dossier the judge reads is built from exactly the images in the repository.
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
