@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Keeper's Study — an escape room</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <header id="hud">
+    <div class="hud-left">
+      <h1>The Keeper&rsquo;s Study</h1>
+      <p class="sub">The lighthouse keeper locked up for the night. You are still inside.</p>
+    </div>
+    <div class="hud-right">
+      <div class="stat"><span id="timer">00:00</span><label>time</label></div>
+      <div class="stat"><span id="moves">0</span><label>actions</label></div>
+      <div class="stat"><span id="locks">0 / 3</span><label>locks open</label></div>
+      <button id="hintBtn" type="button">Hint</button>
+      <button id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+      <button id="restartBtn" type="button">Restart</button>
+    </div>
+  </header>
+
+  <main id="roomWrap">
+    <div id="scene"></div>
+    <div id="tooltip" hidden></div>
+    <div id="toast" hidden></div>
+
+    <section id="panel" hidden aria-live="polite">
+      <button id="panelClose" type="button" aria-label="Close">×</button>
+      <h2 id="panelTitle"></h2>
+      <div id="panelBody"></div>
+    </section>
+
+    <section id="winScreen" hidden>
+      <div class="winCard">
+        <p class="winKicker">The door swings open</p>
+        <h2>You escaped the Keeper&rsquo;s Study</h2>
+        <p id="winStats"></p>
+        <p class="winNote">Salt air, gulls, and the lamp turning above you. Not a bad way to end the night.</p>
+        <button id="againBtn" type="button">Play again</button>
+      </div>
+    </section>
+  </main>
+
+  <footer id="bar">
+    <div id="message" aria-live="polite">Click around the room. Everything you find goes into your satchel.</div>
+    <div id="inventory" aria-label="Inventory">
+      <span class="invLabel">Satchel</span>
+      <div id="invSlots"></div>
+    </div>
+  </footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
